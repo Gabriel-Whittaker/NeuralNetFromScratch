@@ -1,21 +1,26 @@
 import numpy as np
 import keras
 from keras.datasets import mnist
+import matplotlib.pyplot as plt
 
 (train_data, train_labels), (test_data, test_labels) = mnist.load_data()
 number = train_data.shape[0]
+testNumber = test_data.shape[0]
 train_data = train_data.reshape(number, 28*28)
+test_data = test_data.reshape(testNumber, 28*28)
 
 
 class nn:
     def __init__(self):
         
         self.layerSizes = [784,16,16,10]
-        self.learningRate = 0.1
+        self.learningRate = 0.0002
         self.numOfLayers = len(self.layerSizes)-1
-        self.inputs = []
-        self.weights = [np.random.uniform(low=-1,high=1,size=(self.layerSizes[i+1],self.layerSizes[i])) for i in range(self.numOfLayers)]
-        self.biases = [np.random.uniform(low=-1,high=1,size=(self.layerSizes[i+1])) for i in range(self.numOfLayers)]
+        
+        self.weights = [np.random.randn(self.layerSizes[i+1],self.layerSizes[i]) * np.sqrt(2/(self.layerSizes[i])) for i in range(self.numOfLayers)]
+        # self.weights[0] = self.weights[0]*0.00000001
+        # print(self.weights[0])
+        self.biases = [np.random.randn(self.layerSizes[i+1]) for i in range(self.numOfLayers)]
      
         self.actual = np.array([8,9])
         
@@ -24,20 +29,31 @@ class nn:
         self.vectorizedCost = np.vectorize(self.cost)
         self.vectorizedSigmoidDeriv = np.vectorize(self.sigmoidDeriv)
         self.vectorizedCostDeriv = np.vectorize(self.costDeriv)
+        self.vectorizedRelu = np.vectorize(self.relu)
+        self.vectorizedReluDeriv = np.vectorize(self.reluDeriv)
 
     def getInput(self, data):
-        self.layers = [np.zeros((self.layerSizes[i])) for i in range(self.numOfLayers+1)]
-        self.layersPreSig = [np.zeros((self.layerSizes[i])) for i in range(self.numOfLayers+1)]
-        self.layers[0] = data
+        self.layers = [np.zeros((self.layerSizes[i]), dtype=np.float64) for i in range(self.numOfLayers+1)]
+        self.layersPreSig = [np.zeros((self.layerSizes[i]), dtype=np.float64) for i in range(self.numOfLayers+1)]
+        self.layers[0] = data/255.0
         self.layersPreSig[0] = data
        
 
 
     def forward(self,layer):
+  
         self.layersPreSig[layer+1] = np.dot(self.weights[layer], self.layers[layer]) + self.biases[layer]
-        self.layers[layer+1] = self.vectorizedSigmoid(self.layersPreSig[layer+1])
+        if layer == self.numOfLayers-1:
+            self.layers[layer+1] = self.vectorizedSigmoid(self.layersPreSig[layer+1])
+        else:
+            self.layers[layer+1] = self.vectorizedRelu(self.layersPreSig[layer+1])
+        
     
     def sigmoid(self,x):
+        if x > 10:
+            return 1
+        if x < -10:
+            return 0
         return 1/(1 + np.exp(-x))
 
     def cost(self,x,y):
@@ -59,6 +75,14 @@ class nn:
 
     def sigmoidDeriv(self, x):
         return self.sigmoid(x) * (1-self.sigmoid(x))
+
+    def relu(self, x):
+        return max(0.1*x,x)
+    
+    def reluDeriv(self, x):
+        if x < 0:
+            return 0.01
+        return 1
     
     def costDeriv(self,x, y):
         return 2 * (x - y)
@@ -76,9 +100,11 @@ class nn:
        
             self.biasesGrad[layer-1] = self.biasesGrad[layer-1] + grads
         else:
-            grads= np.multiply(self.vectorizedSigmoidDeriv(self.layersPreSig[layer]), self.inputsGrad[layer])
+            #
+            grads= np.multiply(self.vectorizedReluDeriv(self.layersPreSig[layer]), self.inputsGrad[layer])
+           # print('yo', grads[1])
             self.biasesGrad[layer-1] = self.biasesGrad[layer-1] + grads
-        
+           # print(self.biasesGrad[0])
     
     def weightsGradient(self,layer):
         #for neuron i
@@ -89,7 +115,7 @@ class nn:
             grads = np.outer(constants, self.layers[layer-1]) #each neuron in a layer will a constant depending on the derivtive respective to cost and sigmoid, the weights grad wil be this multipled by the activation energy of the where the weight connects to in the layer before 
             self.weightsGrad[layer-1] = self.weightsGrad[layer-1] + grads
         else:
-            constants = np.multiply( self.inputsGrad[layer] ,self.vectorizedSigmoidDeriv(self.layersPreSig[layer]))
+            constants = np.multiply( self.inputsGrad[layer] ,self.vectorizedReluDeriv(self.layersPreSig[layer]))
             grads = np.outer(constants, self.layers[layer-1]) 
             self.weightsGrad[layer-1] = self.weightsGrad[layer-1] + grads
     
@@ -97,12 +123,12 @@ class nn:
         #for each neuron i in layer:
         if layer == self.numOfLayers:
             sigDir = self.vectorizedSigmoidDeriv(self.layersPreSig[layer])
-            
+           
             for neuron in range(self.layerSizes[layer]):
                 grad = self.weights[layer-1][neuron] *sigDir[neuron] * self.costGrad[neuron]
                 self.inputsGrad[layer-1] = self.inputsGrad[layer-1] + grad
         else:
-            sigDir = self.vectorizedSigmoidDeriv(self.layersPreSig[layer])
+            sigDir = self.vectorizedReluDeriv(self.layersPreSig[layer])
             
             for neuron in range(self.layerSizes[layer]):
                 grad = self.weights[layer-1][neuron] *sigDir[neuron] * self.inputsGrad[layer][neuron]
@@ -110,33 +136,101 @@ class nn:
 
     def backPropagation(self):
         for layer in range(self.numOfLayers, 0 , -1):
+            #print(layer)
+            self.inputsGradient(layer)
             self.biasGradient(layer)
             self.weightsGradient(layer)
-            self.inputsGradient(layer)
+            
     
 
     def learn(self):
-       
+        # print(self.biasesGrad[self.numOfLayers-1])
+        # print(self.cost)
+        
+        # print(self.biases)
         self.biases = [self.biases[i] + self.biasesGrad[i] * -1 * self.learningRate for i in range(len(self.biases))]
         self.weights = [self.weights[i] + self.weightsGrad[i] * -1 * self.learningRate for i in range(len(self.weights))]
 
-    def trainBatch(self, batch_data, batch_labels):
-        
+    def trainBatch(self, batch_data, batch_labels, epoch):
+
         self.weightsGrad =  [np.zeros((self.layerSizes[i+1],self.layerSizes[i])) for i in range(self.numOfLayers)]
         self.biasesGrad = [np.zeros((self.layerSizes[i+1])) for i in range(self.numOfLayers)]
         self.inputsGrad = [np.zeros((self.layerSizes[i])) for i in range(self.numOfLayers+1)]
         for example in range(len(batch_data)):
+            self.inputsGrad = [np.zeros((self.layerSizes[i])) for i in range(self.numOfLayers+1)]
             self.getInput(batch_data[example])
             self.forwardPass()
+            
             self.calcCost(batch_labels[example])
             self.backPropagation()
+       
+            
+         
+          
+          
+            
         self.learn()
-        print(np.average(self.cost))
+        #print(net.weightsGrad[0][0])
+        # if i % 100 == 0:
+        #     print(sum(net.cost))
+    
+       
 
 
 
 net = nn()
 
-for i in range(0,10000,10):
-    net.trainBatch(train_data[i:i+10],train_labels[i:i+10])
-    
+for h in range(3):
+    print(h)
+    for i in range(0,60000,30):
+        net.trainBatch(train_data[i:i+30],train_labels[i:i+30], i)
+      
+        
+        
+ 
+
+
+# net.getInput(train_data[30005])
+# net.forwardPass()
+# print(net.layers[net.numOfLayers])
+# print(train_labels[30005])
+
+
+
+# net.getInput(train_data[40005])
+# net.forwardPass()
+# print(net.layers[net.numOfLayers])
+# print(train_labels[40005])
+
+net.getInput(train_data[30005])
+net.forwardPass()
+print(net.layers[net.numOfLayers])
+print(train_labels[30005])
+
+
+
+# net.getInput(train_data[50005])
+# net.forwardPass()
+# print(net.layers)
+# print(train_labels[50005])
+
+correct = 0
+for i in range(1000):
+    net.getInput(test_data[i])
+    net.forwardPass()
+    output = np.argmax(net.layers[net.numOfLayers])
+    if output == test_labels[i]:
+        correct += 1
+print(correct/1000)
+
+
+for i in range(2000,2020):
+    net.getInput(test_data[i])
+    net.forwardPass()
+    image  = test_data[i].reshape(28,28)
+    plt.imshow(image, cmap = 'gray')
+    plt.title(f'Actual: {test_labels[i]}, predicted: {np.argmax(net.layers[net.numOfLayers])}')
+    plt.show()
+    print(net.layers[net.numOfLayers])
+
+
