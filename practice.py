@@ -9,22 +9,32 @@ testNumber = test_data.shape[0]
 train_data = train_data.reshape(number, 28*28)
 test_data = test_data.reshape(testNumber, 28*28)
 
+indicies = np.arange(number)
+np.random.shuffle(indicies)
+
+indicies = np.arange(testNumber)
+np.random.shuffle(indicies)
+
+shuffledTrainData = train_data[indicies]
+shuffledTrainLabels = train_labels[indicies]
+
+test_data = test_data[indicies]
+test_labels = test_labels[indicies]
 
 class nn:
     def __init__(self):
         
-        self.layerSizes = [784,16,16,10]
-        self.learningRate = 0.0002
+        self.layerSizes = [784,32,10]
+        self.learningRate = 0.002
         self.numOfLayers = len(self.layerSizes)-1
         
         self.weights = [np.random.randn(self.layerSizes[i+1],self.layerSizes[i]) * np.sqrt(2/(self.layerSizes[i])) for i in range(self.numOfLayers)]
-        # self.weights[0] = self.weights[0]*0.00000001
-        # print(self.weights[0])
+ 
         self.biases = [np.random.randn(self.layerSizes[i+1]) for i in range(self.numOfLayers)]
      
         self.actual = np.array([8,9])
         
-        #self.layers[0] = self.inputs
+
         self.vectorizedSigmoid = np.vectorize(self.sigmoid)
         self.vectorizedCost = np.vectorize(self.cost)
         self.vectorizedSigmoidDeriv = np.vectorize(self.sigmoidDeriv)
@@ -100,14 +110,13 @@ class nn:
        
             self.biasesGrad[layer-1] = self.biasesGrad[layer-1] + grads
         else:
-            #
+            
             grads= np.multiply(self.vectorizedReluDeriv(self.layersPreSig[layer]), self.inputsGrad[layer])
-           # print('yo', grads[1])
             self.biasesGrad[layer-1] = self.biasesGrad[layer-1] + grads
-           # print(self.biasesGrad[0])
+       
     
     def weightsGradient(self,layer):
-        #for neuron i
+    
         
        
         if layer == self.numOfLayers:
@@ -144,10 +153,6 @@ class nn:
     
 
     def learn(self):
-        # print(self.biasesGrad[self.numOfLayers-1])
-        # print(self.cost)
-        
-        # print(self.biases)
         self.biases = [self.biases[i] + self.biasesGrad[i] * -1 * self.learningRate for i in range(len(self.biases))]
         self.weights = [self.weights[i] + self.weightsGrad[i] * -1 * self.learningRate for i in range(len(self.weights))]
 
@@ -170,20 +175,40 @@ class nn:
           
             
         self.learn()
-        #print(net.weightsGrad[0][0])
-        # if i % 100 == 0:
+
         #     print(sum(net.cost))
+    def test(self):
+        correct = 0
+        for i in range(5000):
+            self.getInput(test_data[i])
+            self.forwardPass()
+            output = np.argmax(self.layers[net.numOfLayers])
+            if output == test_labels[i]:
+                correct += 1
+        return correct/5000
+    
+    def display(self):
+        for i in range(5000,5020):
+            net.getInput(test_data[i])
+            net.forwardPass()
+            image  = test_data[i].reshape(28,28)
+            print(net.layers[net.numOfLayers])
+            plt.imshow(image, cmap = 'gray')
+            plt.title(f'Actual: {test_labels[i]}, predicted: {np.argmax(net.layers[net.numOfLayers])}')
+            plt.show()
+           
+
     
        
 
-
+batchSize= 30
 
 net = nn()
 
-for h in range(3):
+for h in range(5):
     print(h)
-    for i in range(0,60000,30):
-        net.trainBatch(train_data[i:i+30],train_labels[i:i+30], i)
+    for i in range(0,60000,batchSize):
+        net.trainBatch(shuffledTrainData[i:i+batchSize],shuffledTrainLabels[i:i+batchSize], i)
       
         
         
@@ -202,10 +227,7 @@ for h in range(3):
 # print(net.layers[net.numOfLayers])
 # print(train_labels[40005])
 
-net.getInput(train_data[30005])
-net.forwardPass()
-print(net.layers[net.numOfLayers])
-print(train_labels[30005])
+
 
 
 
@@ -214,23 +236,10 @@ print(train_labels[30005])
 # print(net.layers)
 # print(train_labels[50005])
 
-correct = 0
-for i in range(1000):
-    net.getInput(test_data[i])
-    net.forwardPass()
-    output = np.argmax(net.layers[net.numOfLayers])
-    if output == test_labels[i]:
-        correct += 1
-print(correct/1000)
+
+print(net.test())
+net.display()
 
 
-for i in range(2000,2020):
-    net.getInput(test_data[i])
-    net.forwardPass()
-    image  = test_data[i].reshape(28,28)
-    plt.imshow(image, cmap = 'gray')
-    plt.title(f'Actual: {test_labels[i]}, predicted: {np.argmax(net.layers[net.numOfLayers])}')
-    plt.show()
-    print(net.layers[net.numOfLayers])
 
 
