@@ -3,6 +3,8 @@ import keras
 from keras.datasets import mnist
 import matplotlib.pyplot as plt
 
+np.random.seed(42)
+
 (train_data, train_labels), (test_data, test_labels) = mnist.load_data()
 number = train_data.shape[0]
 testNumber = test_data.shape[0]
@@ -25,14 +27,14 @@ class nn:
     def __init__(self):
         
         self.layerSizes = [784,32,10]
-        self.learningRate = 0.002
+        self.learningRate = 0.0008
         self.numOfLayers = len(self.layerSizes)-1
         
         self.weights = [np.random.randn(self.layerSizes[i+1],self.layerSizes[i]) * np.sqrt(2/(self.layerSizes[i])) for i in range(self.numOfLayers)]
  
         self.biases = [np.random.randn(self.layerSizes[i+1]) for i in range(self.numOfLayers)]
      
-        self.actual = np.array([8,9])
+
         
 
         self.vectorizedSigmoid = np.vectorize(self.sigmoid)
@@ -201,14 +203,15 @@ class nn:
     
        
 
-batchSize= 30
+batchSize= 25
 
 net = nn()
 
-for h in range(5):
+for h in range(10):
     print(h)
     for i in range(0,60000,batchSize):
         net.trainBatch(shuffledTrainData[i:i+batchSize],shuffledTrainLabels[i:i+batchSize], i)
+    print(net.test())
       
         
         
@@ -237,7 +240,7 @@ for h in range(5):
 # print(train_labels[50005])
 
 
-print(net.test())
+#print(net.test())
 net.display()
 
 
